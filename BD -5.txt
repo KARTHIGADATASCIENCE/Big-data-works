@@ -1,0 +1,63 @@
+step -1 
+	create product_data.csv
+product_id,product_name,price,category
+P001,Laptop,500.0,Electronics
+P002,Smartphone,300.0,Electronics
+P003,Refrigerator,700.0,Appliances
+P004,Headphones,100.0,Electronics
+P005,Microwave,150.0,Appliances
+
+step -2 
+	create sales_data.csv
+order_id,product_id,quantity,order_date
+1,P001,2,2024-01-15
+2,P002,1,2024-02-05
+3,P003,1,2024-01-25
+4,P004,5,2024-03-12
+5,P005,3,2024-01-30
+
+step -3 
+	in terminal -1 
+hdfs dfs -put /home/cloudera/Desktop/product_data.csv /user/cloudera/
+hdfs dfs -put /home/cloudera/Desktop/sales_data.csv /user/cloudera/
+hdfs dfs -ls 
+
+step-4 
+	in terminal 2
+pig -x local 
+
+	Load product data
+
+product_data = LOAD '/home/cloudera/Desktop/csv/product_data.csv' USING PigStorage(',')
+    AS (product_id:chararray, product_name:chararray, price:float, category:chararray);
+
+	 Load sales data
+
+sales_data = LOAD '/home/cloudera/Desktop/csv/sales_data.csv' USING PigStorage(',')
+    AS (order_id:int, product_id:chararray, quantity:int, order_date:chararray);
+
+ 	Filter products in Electronics category
+
+filtered_products = FILTER product_data BY category == 'Electronics';
+
+	 Group sales by product_id
+
+grouped_sales = GROUP sales_data BY product_id;
+
+ 	Join filtered products with grouped sales
+
+joined_data = JOIN filtered_products BY product_id, grouped_sales BY product_id;
+
+ 	Calculate total sales per product
+
+total_sales = FOREACH joined_data GENERATE
+    filtered_products::product_name AS product_name,
+    SUM(sales_data.quantity * filtered_products.price) AS total_sales;
+
+ 	Display results
+
+DUMP total_sales;
+
+	Store result
+STORE total_sales INTO '/home/cloudera/Desktop/csv/output/total_sales_data' USING PigStorage(',');
+

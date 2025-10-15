@@ -1,0 +1,90 @@
+	create product.csv 
+product_id,product_name,category,price
+P001,Laptop,Electronics,800
+P002,Smartphone,Electronics,600
+P003,Refrigerator,Appliances,700
+P004,Headphones,Electronics,100
+P005,Microwave,Appliances,150
+P006,AC,Appliances,2500
+P007,Shoes,Fashion,120
+P008,Shirt,Fashion,60
+P009,Watch,Fashion,300
+P010,TV,Electronics,2000
+
+
+	create sales.csv
+
+sale_id,product_id,customer_id,quantity,sale_date
+1,P001,C001,2,2024-01-15
+2,P002,C002,1,2024-02-05
+3,P003,C003,1,2024-01-25
+4,P004,C004,5,2024-03-12
+5,P005,C005,3,2024-01-30
+6,P006,C006,1,2024-02-18
+7,P007,C007,2,2024-03-05
+8,P008,C008,4,2024-02-28
+9,P009,C009,3,2024-01-22
+10,P010,C010,1,2024-03-15
+
+
+	In terminal -1 
+hdfs dfs -put /home/cloudera/Desktop/product.csv /user/cloudera/
+hdfs dfs -put /home/cloudera/Desktop/sales.csv /user/cloudera/
+hdfs dfs -ls 
+
+
+
+	In terminal -2 
+
+pig -x local 
+
+-- Load products
+2. products = LOAD '/home/cloudera/Desktop/products.csv' USING PigStorage(',')
+    AS (product_id:chararray, product_name:chararray, category:chararray, price:float);
+
+-- Load sales
+3. sales = LOAD '/home/cloudera/Desktop/sales.csv' USING PigStorage(',')
+    AS (sale_id:int, product_id:chararray, customer_id:chararray, quantity:int, sale_date:chararray);
+
+-- Calculate total revenue per sale
+4. enriched = JOIN sales BY product_id, products BY product_id;
+5. revenue_per_sale = FOREACH enriched GENERATE
+    sales::sale_id AS sale_id,
+    products::product_name AS product_name,
+    sales::quantity * products::price AS revenue;
+
+-- Filter high-value products (price >= 500)
+6. high_value_products = FILTER products BY price >= 500;
+
+-- Join high-value products with sales
+7. high_value_sales = JOIN high_value_products BY product_id, sales BY product_id;
+
+-- Group sales by category and calculate totals
+8. grouped = GROUP enriched BY products::category;
+9. category_summary = FOREACH grouped GENERATE
+    group AS category,
+    SUM(enriched.sales::quantity) AS total_quantity,
+    SUM(enriched.sales::quantity * enriched.products::price) AS total_revenue;
+
+	-- top 3 products by revenue
+10. prod_group = GROUP enriched BY products::product_name;
+
+11. prod_summary = FOREACH prod_group GENERATE
+    group AS product_name,
+    SUM(enriched.sales::quantity * enriched.products::price) AS total_revenue;
+
+12. ordered_products = ORDER prod_summary BY total_revenue DESC;
+13. top3_products = LIMIT ordered_products 3;
+
+	-- >1000
+14. high_rev_cats = FILTER category_summary BY total_revenue > 1000;
+
+
+-- Output results
+15. DUMP revenue_per_sale;
+16. DUMP category_summary;
+17. DUMP top3_products;
+18. DUMP high_rev_cats;
+
+-- Store results
+19. STORE category_summary INTO '/home/cloudera/Desktop/csv/output/category_summary' USING PigStorage(',');

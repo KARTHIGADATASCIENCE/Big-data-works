@@ -1,0 +1,63 @@
+
+#step-1 create student_data_maths.csv
+101,John Doe,22,A
+102,Jane Smith,21,B
+
+# step 2 - create student_data_science.csv
+201,Emily Davis,23,A
+202,Michael Brown,24,B
+
+#step 3 - In terminal 1 
+# Put mathematics dataset into HDFS
+hdfs dfs -put /home/cloudera/Desktop/student_data_maths.csv /user/cloudera/
+
+# Put science dataset into HDFS
+hdfs dfs -put /home/cloudera/Desktop/student_data_science.csv /user/cloudera/
+
+hdfs dfs -ls
+
+# In terminal -2 
+hive 
+
+-- Step 1: Create a Database
+CREATE DATABASE IF NOT EXISTS student_db;
+USE student_db;
+
+-- Step 2: Create a Partitioned Table (partitioned by course)
+CREATE TABLE student_data (
+    student_id INT,
+    student_name STRING,
+    age INT,
+    grade STRING
+)
+PARTITIONED BY (course STRING)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+STORED AS TEXTFILE;
+
+-- Step 3: Add Partition for Mathematics and Load Data
+ALTER TABLE student_data ADD PARTITION (course='Mathematics');
+LOAD DATA INPATH '/user/cloudera/student_data_maths.csv'
+INTO TABLE student_data PARTITION (course='Mathematics');
+
+-- Step 4: Add Partition for Science and Load Data
+ALTER TABLE student_data ADD PARTITION (course='Science');
+LOAD DATA INPATH '/user/cloudera/student_data_science.csv'
+INTO TABLE student_data PARTITION (course='Science');
+
+-- Step 5: Show Available Partitions
+SHOW PARTITIONS student_data;
+
+-- Step 6: Query Data from a Specific Partition
+SELECT * FROM student_data
+WHERE course = 'Mathematics';
+
+-- Step 7: Count Students per Course
+SELECT course, COUNT(student_id) AS student_count
+FROM student_data
+GROUP BY course;
+
+-- Step 8: Filter Students Above Age 20 Across All Partitions
+SELECT * FROM student_data
+WHERE age > 20;
+

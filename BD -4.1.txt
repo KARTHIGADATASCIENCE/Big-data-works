@@ -1,0 +1,96 @@
+step -1 
+	create customers.csv
+customer_id,name,location
+1,John Doe,New York
+2,Jane Smith,California
+3,David Brown,Texas
+4,Mary Johnson,New York
+5,Michael Lee,California
+6,Alice White,Texas
+7,Robert Green,Florida
+8,Susan Black,California
+9,James Davis,Texas
+10,Linda Clark,Florida
+
+step -2 
+	create transactions.csv
+transaction_id,customer_id,item,amount
+101,1,Laptop,1200
+102,2,Phone,800
+103,3,Tablet,1500
+104,4,Camera,2000
+105,5,Laptop,950
+106,1,Headphones,300
+107,2,Laptop,1800
+108,6,TV,2200
+109,7,Camera,600
+110,8,Laptop,2500
+111,9,Phone,1200
+112,10,Tablet,400
+113,3,Laptop,3000
+114,4,TV,700
+115,5,Camera,1100
+116,6,Laptop,1700
+117,7,Phone,500
+118,8,Tablet,1300
+119,9,Laptop,800
+120,10,TV,2100
+
+step -3 
+	in terminal -1 
+hdfs dfs -put /home/cloudera/Desktop/customers.csv /user/cloudera/
+hdfs dfs -put /home/cloudera/Desktop/transactions.csv /user/cloudera/
+hdfs dfs -ls 
+
+step -4 
+	 in terminal -2 
+
+	 Step 1: Load customers data
+
+customers = LOAD '/home/cloudera/Desktop/customers.csv'
+    USING PigStorage(',')
+    AS (customer_id:int, name:chararray, location:chararray);
+
+	 Step 2: Load transactions data
+
+transactions = LOAD '/home/cloudera/Desktop/transactions.csv'
+    USING PigStorage(',')
+    AS (transaction_id:int, customer_id:int, item:chararray, amount:float);
+
+	 Step 3: Filter transactions >= 1000
+
+high_value_tx = FILTER transactions BY amount >= 1000;
+
+	 Step 4: Join customers with high value transactions
+
+cust_tx_joined = JOIN customers BY customer_id, high_value_tx BY customer_id;
+
+ 	Step 5: Calculate total spending per customer
+
+customer_spending = FOREACH (
+    GROUP cust_tx_joined BY (customers::customer_id, customers::name, customers::location)
+) GENERATE
+    FLATTEN(group) AS (customer_id, name, location),
+    SUM(cust_tx_joined.high_value_tx::amount) AS total_spent;
+
+	 Step 6: Find top 3 spenders
+
+top_spenders = ORDER customer_spending BY total_spent DESC;
+top_3_spenders = LIMIT top_spenders 3;
+
+	 Step 7: Group by location and calculate total spending per location
+
+grouped_location = GROUP customer_spending BY location;
+location_spending = FOREACH grouped_location GENERATE
+    group AS location,
+    SUM(customer_spending.total_spent) AS total_spent_by_location;
+
+	 Step 8: Display outputs
+
+DUMP top_3_spenders;
+DUMP location_spending;
+
+	 Store results into local files
+
+-- STORE top_3_spenders INTO '/home/cloudera/top_spenders_output' USING PigStorage(',');
+-- STORE location_spending INTO '/home/cloudera/location_spending_output' USING PigStorage(',');

@@ -1,0 +1,70 @@
+﻿students.csv:-
+1,JohnDoe,Mathematics,A 
+2,JaneSmith,Science,B 
+3,EmilyDavis,Mathematics,C 
+4,MichaelBrown,History,A 
+
+
+Terminal 1:
+hdfs dfs -put /home/cloudera/Desktop/students.csv /user/cloudera/
+hdfs dfs -ls
+
+
+Terminal 2:
+hive
+
+
+CREATE DATABASE IF NOT EXISTS demo_db;
+USE demo_db;
+
+
+CREATE TABLE internal_table (
+    student_id INT,
+    student_name STRING,
+    course STRING,
+    grade STRING
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+STORED AS TEXTFILE;
+
+
+LOAD DATA LOCAL INPATH '/home/cloudera/Desktop/students.csv' INTO TABLE internal_table;
+
+
+CREATE EXTERNAL TABLE external_table (
+    student_id INT,
+    student_name STRING,
+    course STRING,
+    grade STRING
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+LOCATION '/user/hive/external_students';
+
+
+LOAD DATA LOCAL INPATH '/home/cloudera/Desktop/students.csv' INTO TABLE external_table;
+
+
+SELECT * FROM internal_table;
+
+
+SELECT * FROM external_table;
+
+
+DROP TABLE internal_table;
+DROP TABLE external_table;
+
+
+CREATE EXTERNAL TABLE external_table (
+    student_id INT,
+    student_name STRING,
+    course STRING,
+    grade STRING
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+LOCATION '/user/hive/external_students';
+
+
+SELECT * FROM external_table;

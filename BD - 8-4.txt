@@ -1,0 +1,246 @@
+ 		Week-8
+create student_data.csv
+1,John Doe,Mathematics,A
+2,Jane Smith,Science,B
+3,Emily Davis,Mathematics,C
+4,Michael Brown,History,A
+5,Lucas White,Mathematics,B
+6,Anna Johnson,Science,A
+7,Paul Walker,History,B
+8,Emma Wilson,Mathematics,A
+9,Olivia Brown,Science,C
+10,James Smith,History,A
+
+
+ - In terminal 1
+# Put the student_data.csv file into HDFS
+hdfs dfs -put /home/cloudera/Desktop/student_data.csv /user/cloudera/
+
+- In terminal 2
+hive
+
+-- Step 1: Create a Database
+CREATE DATABASE IF NOT EXISTS demo_db;
+USE demo_db;
+
+-- Step 2: Create a Table
+CREATE TABLE student_data (
+    student_id INT,
+    student_name STRING,
+    course STRING,
+    grade STRING
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+STORED AS TEXTFILE;
+
+-- Step 3: Load Data into the Table
+LOAD DATA INPATH '/user/cloudera/student_data.csv'
+INTO TABLE student_data;
+
+-- Step 4: Create an Index on 'course' column
+CREATE INDEX idx_course
+ON TABLE student_data (course)
+AS 'COMPACT'
+WITH DEFERRED REBUILD;
+
+		WEEK -7 
+#step-1 create student_data_maths.csv
+101,John Doe,22,A
+102,Jane Smith,21,B
+
+# step 2 - create student_data_science.csv
+201,Emily Davis,23,A
+202,Michael Brown,24,B
+
+#step 3 - In terminal 1 
+# Put mathematics dataset into HDFS
+hdfs dfs -put /home/cloudera/Desktop/student_data_maths.csv /user/cloudera/
+
+# Put science dataset into HDFS
+hdfs dfs -put /home/cloudera/Desktop/student_data_science.csv /user/cloudera/
+
+hdfs dfs -ls
+
+# In terminal -2 
+hive 
+
+-- Step 1: Create a Database
+CREATE DATABASE IF NOT EXISTS student_db;
+USE student_db;
+
+-- Step 2: Create a Partitioned Table (partitioned by course)
+CREATE TABLE student_data (
+    student_id INT,
+    student_name STRING,
+    age INT,
+    grade STRING
+)
+PARTITIONED BY (course STRING)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+STORED AS TEXTFILE;
+
+-- Step 3: Add Partition for Mathematics and Load Data
+ALTER TABLE student_data ADD PARTITION (course='Mathematics');
+LOAD DATA INPATH '/user/cloudera/student_data_maths.csv'
+INTO TABLE student_data PARTITION (course='Mathematics');
+
+-- Step 4: Add Partition for Science and Load Data
+ALTER TABLE student_data ADD PARTITION (course='Science');
+LOAD DATA INPATH '/user/cloudera/student_data_science.csv'
+INTO TABLE student_data PARTITION (course='Science');
+
+-- Step 5: Show Available Partitions
+SHOW PARTITIONS student_data;
+
+	WEEK - 6
+# Step 1: Put sales.csv into HDFS - In terminal 1
+hdfs dfs -put /home/cloudera/Desktop/sales.csv /user/cloudera/
+
+hdfd dfs -ls
+
+#step -2 start cli in Terminal 2
+hive
+
+#step -3 
+CREATE DATABASE IF NOT EXISTS sales_db;
+USE sales_db;
+
+#step -4
+CREATE TABLE sales_data (
+    order_id INT,
+    product_name STRING,
+    category STRING,
+    price FLOAT,
+    quantity INT,
+    order_date STRING
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+STORED AS TEXTFILE;
+
+#step -5
+LOAD DATA INPATH '/user/cloudera/sales.csv' INTO TABLE sales_data;
+
+#step -6 
+SELECT * FROM sales_data;
+
+
+		WEEK 5 
+
+step -1 
+	create product_data.csv
+product_id,product_name,price,category
+P001,Laptop,500.0,Electronics
+P002,Smartphone,300.0,Electronics
+P003,Refrigerator,700.0,Appliances
+P004,Headphones,100.0,Electronics
+P005,Microwave,150.0,Appliances
+
+step -2 
+	create sales_data.csv
+order_id,product_id,quantity,order_date
+1,P001,2,2024-01-15
+2,P002,1,2024-02-05
+3,P003,1,2024-01-25
+4,P004,5,2024-03-12
+5,P005,3,2024-01-30
+
+step -3 
+	in terminal -1 
+hdfs dfs -put /home/cloudera/Desktop/product_data.csv /user/cloudera/
+hdfs dfs -put /home/cloudera/Desktop/sales_data.csv /user/cloudera/
+hdfs dfs -ls 
+
+step-4 
+	in terminal 2
+pig -x local 
+
+	Load product data
+
+product_data = LOAD '/home/cloudera/Desktop/product_data.csv' USING PigStorage(',')
+    AS (product_id:chararray, product_name:chararray, price:float, category:chararray);
+
+	 Load sales data
+
+sales_data = LOAD '/home/cloudera/Desktop/sales_data.csv' USING PigStorage(',')
+    AS (order_id:int, product_id:chararray, quantity:int, order_date:chararray);
+
+ 	Filter products in Electronics category
+
+filtered_products = FILTER product_data BY category == 'Electronics';
+
+	 Group sales by product_id
+
+grouped_sales = GROUP sales_data BY product_id;
+
+ 	Join filtered products with grouped sales
+
+joined_data = JOIN sales_data BY product_id, filtered_products  BY product_id;
+
+ 	Calculate total sales per product
+a)	 Flatten the join result and calculate amount per row
+flat_data = FOREACH joined_data
+GENERATE
+filtered_products::product_name AS product_name,
+ (sales_data::quantity * filtered_products::price) AS amount;
+
+b)  Group by product name
+grouped = GROUP flat_data BY product_name;
+
+c) Sum up sales per product
+total_sales = FOREACH grouped
+GENERATE group AS product_name,
+SUM(flat_data.amount) AS total_sales;
+
+DUMP total_sales;
+
+		WEEK - 4
+
+employee_data.csv:
+emp_id,emp_name,department_id,Salary,age
+1,John Doe,101,85000,35
+2,Jane Smith,102,72000,45
+3,David Brown,101,95000,40
+4,Mary Johnson,103,60000,29
+5,Michael Lee,102,68000,32
+6,Alice White,101,73000,28
+7,Robert Green,104,55000,36
+8,Susan Black,103,78000,33
+9,James Davis,104,51000,25
+10,Linda Clark,101,99000,38
+
+department_data.csv:
+department_id,department_name
+101,Engineering
+102,Marketing
+103,Sales
+104,HR
+105,Operations
+
+Terminal-1:
+hdfs dfs -put /home/cloudera/Desktop/department_data.csv /user/cloudera/
+hdfs dfs -put /home/cloudera/Desktop/employee_data.csv /user/cloudera/
+hdfs dfs -ls
+
+Teerminal-2:
+Pig -x local
+
+1. Loading the employee dataset.
+
+employee_data = LOAD '/home/cloudera/Desktop/employee_data.csv'
+    USING PigStorage(',')
+    AS (emp_id:int, emp_name:chararray, department_id:int, salary:float, age:int);
+
+2. Loading the department dataset
+
+department_data = LOAD '/home/cloudera/Desktop/department_data.csv'
+    USING PigStorage(',')
+    AS (department_id:int, department_name:chararray);
+
+3. Filter employee with salary greater than 70000 and age greater than 30
+
+filtered_employees = FILTER employee_data BY salary > 70000 AND age > 30;
+DUMP filtered_employees;
+

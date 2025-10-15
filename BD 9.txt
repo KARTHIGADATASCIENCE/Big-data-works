@@ -1,0 +1,81 @@
+create students.csv 
+1,John Doe,Mathematics,A
+2,Jane Smith,Science,B
+3,Emily Davis,Mathematics,C
+4,Michael Brown,History,A
+
+create courses.csv
+Mathematics,Dr. Smith,3
+Science,Dr. Johnson,4
+History,Dr. Lee,3
+
+
+In terminal -1
+# Put students dataset into HDFS
+hdfs dfs -put /home/cloudera/Desktop/students.csv /user/cloudera/
+
+# Put courses dataset into HDFS
+hdfs dfs -put /home/cloudera/Desktop/courses.csv /user/cloudera/
+
+In terminal -2
+hive 
+
+-- Step 1: Create Database
+CREATE DATABASE IF NOT EXISTS school_db;
+USE school_db;
+
+-- Step 2: Create Students Table
+CREATE TABLE students (
+    student_id INT,
+    student_name STRING,
+    course STRING,
+    grade STRING
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+STORED AS TEXTFILE;
+
+-- Step 3: Create Courses Table
+CREATE TABLE courses (
+    course_name STRING,
+    instructor STRING,
+    credits INT
+)
+ROW FORMAT DELIMITED
+FIELDS TERMINATED BY ','
+STORED AS TEXTFILE;
+
+-- Step 4: Load Data into Tables
+LOAD DATA INPATH '/user/cloudera/students.csv' INTO TABLE students;
+LOAD DATA INPATH '/user/cloudera/courses.csv' INTO TABLE courses;
+
+-- Step 5: Inner Join → Get student names with course details
+SELECT s.student_name, c.course_name, c.instructor
+FROM students s
+JOIN courses c
+ON s.course = c.course_name;
+
+-- Step 6: Left Join → All students + course details (if available)
+SELECT s.student_name, c.course_name, c.instructor
+FROM students s
+LEFT JOIN courses c
+ON s.course = c.course_name;
+
+-- Step 7: Aggregation → Average grade per course
+SELECT course,
+       AVG(
+         CASE grade
+           WHEN 'A' THEN 4
+           WHEN 'B' THEN 3
+           WHEN 'C' THEN 2
+           WHEN 'D' THEN 1
+           ELSE 0
+         END
+       ) AS average_grade
+FROM students
+GROUP BY course;
+
+-- Step 8: Aggregation → Student count per course
+SELECT course, COUNT(student_id) AS student_count
+FROM students
+GROUP BY course;
